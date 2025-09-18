@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Wish List App</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 2rem;
+        background: #fafafa;
+        color: #333;
+      }
+      h1 {
+        text-align: center;
+      }
+      form {
+        background: #fff;
+        padding: 1rem;
+        border-radius: 12px;
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.05);
+      }
+
+      input,
+      button,
+      select {
+        border: none;
+        border-radius: 20px;
+        padding: 0.6rem 1rem;
+        font-size: 1rem;
+      }
+
+      button {
+        background: #ff7b54;
+        color: white;
+        font-weight: bold;
+        cursor: pointer;
+        transition: background 0.2s, transform 0.1s;
+      }
+
+      button:hover {
+        background: #ff5722;
+        transform: scale(1.05);
+      }
+
+      table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0 0.5rem;
+      }
+
+      tr {
+        background: #fff;
+        border-radius: 12px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+      }
+
+      td,
+      th {
+        padding: 0.8rem;
+        text-align: left;
+      }
+
+      th {
+        color: #3a2e2e;
+        font-weight: bold;
+      }
+
+      tr.purchased {
+        background: #f0fdf4; /* soft green background */
+      }
+
+      tr.purchased td {
+        color: #3bb273;
+        opacity: 0.8;
+      }
+
+      .actions button {
+        margin-right: 0.25rem;
+      }
+      .summary {
+        display: flex;
+        justify-content: space-between;
+        font-weight: bold;
+        padding: 0.8rem;
+        border-radius: 8px;
+        background: #fff8f0;
+        color: #3a2e2e;
+      }
+
+      input[type="checkbox"] {
+        width: 1.2em;
+        height: 1.2em;
+        border-radius: 50%;
+        border: 2px solid #888;
+        appearance: none;
+        -webkit-appearance: none;
+        outline: none;
+        cursor: pointer;
+        position: relative;
+      }
+
+      input[type="checkbox"]:checked {
+        background-color: #4caf50;
+        border-color: #4caf50;
+      }
+
+      input[type="checkbox"]:checked::after {
+        content: "✓";
+        color: white;
+        font-size: 0.9em;
+        position: absolute;
+        top: 0;
+        left: 2px;
+      }
+
+      @media (max-width: 600px) {
+        table,
+        thead,
+        tbody,
+        th,
+        td,
+        tr {
+          display: block;
+        }
+        thead {
+          display: none;
+        }
+        tr {
+          margin-bottom: 1rem;
+        }
+        td {
+          border: none;
+        }
+        td::before {
+          font-weight: bold;
+          display: block;
+        }
+        td:nth-of-type(1)::before {
+          content: "Item";
+        }
+        td:nth-of-type(2)::before {
+          content: "Price";
+        }
+        td:nth-of-type(3)::before {
+          content: "Actions";
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Wish List</h1>
+
+    <form id="item-form">
+      <input type="text" id="item-name" placeholder="Item name" required />
+      <input
+        type="number"
+        id="item-price"
+        placeholder="Price"
+        step="0.01"
+        min="0"
+        required
+      />
+      <input type="text" id="item-store" placeholder="Store (optional)" />
+      <button type="submit">➕ Add</button>
+      <select id="sort">
+        <option value="none">Sort</option>
+        <option value="price-asc">Price ↑</option>
+        <option value="price-desc">Price ↓</option>
+      </select>
+    </form>
+
+    <table>
+      <thead>
+        <tr>
+          <th></th>
+          <!--For purchased checkbox-->
+          <th>Item</th>
+          <th>Price</th>
+          <th>Store</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="list"></tbody>
+    </table>
+
+    <div class="summary">
+      <div id="counts"></div>
+      <div id="total"></div>
+    </div>
+
+    <script>
+      const listEl = document.getElementById("list");
+      const form = document.getElementById("item-form");
+      const nameInput = document.getElementById("item-name");
+      const priceInput = document.getElementById("item-price");
+      const storeInput = document.getElementById("item-store");
+      const sortSelect = document.getElementById("sort");
+      const countsEl = document.getElementById("counts");
+      const totalEl = document.getElementById("total");
+
+      let items = JSON.parse(localStorage.getItem("wishlist")) || [];
+
+      const formatter = new Intl.NumberFormat(navigator.language, {
+        style: "currency",
+        currency: Intl.NumberFormat().resolvedOptions().currency || "GBP",
+        minimumFractionDigits: 2,
+      });
+
+      function save() {
+        localStorage.setItem("wishlist", JSON.stringify(items));
+      }
+
+      function render() {
+        listEl.innerHTML = "";
+        let total = 0;
+        let purchased = 0;
+
+        items.forEach((item, index) => {
+          const tr = document.createElement("tr");
+          if (item.purchased) tr.classList.add("purchased");
+
+          const purchasedTd = document.createElement("td");
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.checked = item.purchased;
+          checkbox.onchange = () => {
+            item.purchased = checkbox.checked;
+            save();
+            render();
+          };
+          purchasedTd.appendChild(checkbox);
+
+          const nameTd = document.createElement("td");
+          nameTd.textContent = item.name;
+
+          const priceTd = document.createElement("td");
+          priceTd.textContent = formatter.format(item.price);
+          total += item.purchased ? 0 : item.price;
+          if (item.purchased) purchased++;
+
+          const storeTd = document.createElement("td");
+          storeTd.textContent = item.store || "-"; // show dash if no store
+
+          const actionsTd = document.createElement("td");
+          actionsTd.className = "actions";
+
+          const editBtn = document.createElement("button");
+          editBtn.textContent = "✏️"; // pencil
+          editBtn.onclick = () => {
+            const newName = prompt("Edit name:", item.name);
+            const newPrice = parseFloat(prompt("Edit price:", item.price));
+            if (newName && !isNaN(newPrice)) {
+              item.name = newName;
+              item.price = newPrice;
+              save();
+              render();
+            }
+          };
+
+          const delBtn = document.createElement("button");
+          delBtn.textContent = "❌";
+          delBtn.onclick = () => {
+            items.splice(index, 1);
+            save();
+            render();
+          };
+
+          actionsTd.append(editBtn, delBtn);
+          tr.append(purchasedTd, nameTd, priceTd, storeTd, actionsTd);
+          listEl.appendChild(tr);
+        });
+
+        countsEl.textContent = `Items: ${items.length}, Purchased: ${purchased}`;
+        totalEl.textContent = `Total: ${formatter.format(total)}`;
+      }
+
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        const name = nameInput.value.trim();
+        const price = parseFloat(priceInput.value);
+        if (name && !isNaN(price)) {
+          items.push({
+            name,
+            price,
+            store: storeInput.value.trim(),
+            purchased: false,
+          });
+          save();
+          render();
+          form.reset();
+        }
+      };
+
+      sortSelect.onchange = () => {
+        if (sortSelect.value === "price-asc") {
+          items.sort((a, b) => a.price - b.price);
+        } else if (sortSelect.value === "price-desc") {
+          items.sort((a, b) => b.price - a.price);
+        }
+        render();
+      };
+
+      render();
+    </script>
+  </body>
+</html>
